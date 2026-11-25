@@ -8,7 +8,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CreatePosSessionEntryItemDto } from '../../point-of-sale/dto/create-pos-session-entry-item.dto';
+import { CreatePosSessionEntryItemDto } from '../../point-of-sale/dto/pos-session-entry-item/create-pos-session-entry-item.dto';
 
 export class CreateStorePosSessionEntryDto {
   @ApiProperty({

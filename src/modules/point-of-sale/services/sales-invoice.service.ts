@@ -14,16 +14,15 @@ import { SalesInvoice } from '../entities/sales-invoice.entity';
 import { FindOptions, Op, WhereOptions } from 'sequelize';
 import { GET_SALESINVOICEITEM_INCLUDE } from '../utils/sales-invoice-item.include';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
-import { QuerySalesInvoiceDto } from '../dto/query-sales-invoice.dto';
+import { QuerySalesInvoiceDto } from '../dto/sales-invoice/query-sales-invoice.dto';
 import { GET_USER_INCLUDE } from '../../user/utils/user.include';
 import { UserAuthPayload } from '../../auth/utils/auth.type';
 import { SalesInvoiceStatus } from '../utils/pos.type';
-import { UserRole } from '../../user/utils/user.types';
-import { Sequelize } from 'sequelize-typescript';
 import { DateRangeQueryType } from '../../../common/dto/datetime-query.dto';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezonePlugin from 'dayjs/plugin/timezone';
+import { UpdateSalesInvoiceDto } from '../dto/sales-invoice/update-sales-invoice.dto';
 
 dayjs.extend(utc);
 dayjs.extend(timezonePlugin);
@@ -32,7 +31,6 @@ dayjs.extend(timezonePlugin);
 export class SalesInvoiceService extends BaseService<SalesInvoice> {
   constructor(
     @InjectModel(SalesInvoice) protected model: typeof SalesInvoice,
-    private sequelize: Sequelize,
   ) {
     super(model);
   }
@@ -125,10 +123,13 @@ export class SalesInvoiceService extends BaseService<SalesInvoice> {
 
   async setStatusCompleted(id: string, user: UserAuthPayload, storeId: string) {
     const entity = await this.findOneForStore(id, storeId);
-    if (user.role !== UserRole.ADMIN && user.sub !== entity.createdBy) {
-      throw new ForbiddenException('Only creator can update this data');
-    }
 
-    return await entity.update({ status: SalesInvoiceStatus.COMPLETED });
+    return await entity.update({ status: SalesInvoiceStatus.COMPLETED, updatedBy: user.sub});
+  }
+
+  async updateByStore(id: string, storeId: string, dto: UpdateSalesInvoiceDto, user: UserAuthPayload) {
+    const entity = await this.findOneForStore(id, storeId);
+
+    return await entity.update({ ...dto, updatedBy: user.sub})
   }
 }

@@ -7,15 +7,15 @@ import {
 import { InjectModel } from '@nestjs/sequelize';
 import { PosSessionEntry } from '../entities/pos-session-entry.entity';
 import { PosSessionEntryStatus } from '../utils/pos.type';
-import { CreatePosSessionEntryItemDto } from '../dto/create-pos-session-entry-item.dto';
+import { CreatePosSessionEntryItemDto } from '../dto/pos-session-entry-item/create-pos-session-entry-item.dto';
 
 import { PosSessionEntryItem } from '../entities/pos-session-entry-item.entity';
 import { Sequelize } from 'sequelize-typescript';
-import { TxOptions } from '../../../common/base/base.service';
-import { PaginationDto } from '../../../common/dto/pagination.dto';
-import { QueryPosSessionEntryDto } from '../dto/query-pos-session-entry.dto';
+import { TxOptions } from '@common/base/base.service';
+import { PaginationDto } from '@common/dto/pagination.dto';
+import { QueryPosSessionEntryDto } from '../dto/pos-session-entry/query-pos-session-entry.dto';
 import { ItemService } from '../../inventory/services/item.service';
-import { HandleSequelizeErrors } from '../../../common/decorator/db-err-handler';
+import { HandleSequelizeErrors } from '@common/decorator/db-err-handler';
 import { GET_STORE_INCLUDE } from '../../store/utils/store.include';
 import { GET_POSSESSION_ENTRY_ITEM_INCLUDE } from '../utils/pos-session-entry-item.include';
 import { BinService } from '../../inventory/services/bin.service';
@@ -30,7 +30,7 @@ import {
 import { CacheService } from '../../../infrastructure/redis-provider/redis-cache.service';
 import { SalesInvoice } from '../entities/sales-invoice.entity';
 import { PaymentMethod } from '../utils/pos.type';
-import { ClosePosSessionEntryDto } from '../dto/close-pos-session.dto';
+import { ClosePosSessionEntryDto } from '../dto/pos-session-entry/close-pos-session.dto';
 
 const SESSION_TOTALS_CACHE_TTL_SECONDS = 5 * 60;
 

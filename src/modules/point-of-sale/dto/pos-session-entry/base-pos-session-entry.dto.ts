@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsEnum, IsInt, IsNumber, IsString, Min } from "class-validator";
-import { PosSessionEntryStatus } from "../utils/pos.type";
+import { PosSessionEntryStatus } from "../../utils/pos.type";
 import { Type } from "class-transformer";
 
 export class BasePosSessionEntryDto {

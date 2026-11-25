@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { UserAuthPayload } from '../../auth/utils/auth.type';
-import { CreatePOSTransactionDto } from '../dto/create-transaction.dto';
+import { CreatePOSTransactionDto } from '../dto/sales-invoice/create-transaction.dto';
 import { SalesInvoiceService } from './sales-invoice.service';
 import { Sequelize } from 'sequelize-typescript';
 import { SalesInvoiceItemService } from './sales-invoice-item.service';

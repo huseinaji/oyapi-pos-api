@@ -14,7 +14,6 @@ import {
   ValidateIf,
   ValidateNested,
   IsBoolean,
-  Max,
   ArrayMaxSize,
 } from 'class-validator';
 import { ItemType } from '../../utils/types/item.type';

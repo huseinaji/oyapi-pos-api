@@ -1,6 +1,6 @@
 import { ArrayUnique, IsArray, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CreateSalesInvoiceItemDto } from './create-sales-invoice-item.dto';
+import { CreateSalesInvoiceItemDto } from '../sales-invoice-item/create-sales-invoice-item.dto';
 import { ApiProperty, PickType } from '@nestjs/swagger';
 import { BaseSalesInvoiceDto } from './base-sales-invoice.dto';
 
