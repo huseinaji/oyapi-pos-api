@@ -1,7 +1,6 @@
 import {
   Injectable,
   InternalServerErrorException,
-  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -24,19 +23,19 @@ import { HandleSequelizeErrors } from '../../common/decorator/db-err-handler';
 import { GET_USER_INCLUDE } from '../user/utils/user.include';
 import { UserRole } from '../user/utils/user.types';
 import { GET_STORE_MEMBER_INCLUDE } from './utils/store-member.include';
-import { FindOptions, Op } from 'sequelize';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { PosSessionEntryService } from '../point-of-sale/services/pos-session-entry.service';
+import { FindOptions, Op, WhereOptions } from 'sequelize';
 import { BaseStoreMemberDto } from './dto/store-member-dto/base-store-member.dto';
+import { FileStorage } from '../file-storage/entities/file-storage.entity';
+import { validateImageFileIdForAttachment } from '../file-storage/utils/file-upload-policy';
+import { UpdateStoreDto } from './dto/update-store.dto';
 
 @Injectable()
 export class StoreService extends BaseService<Store> {
-  private logger = new Logger(StoreService.name);
   constructor(
     @InjectModel(Store) protected model: typeof Store,
     @InjectModel(StoreMember) protected storeMemberModel: typeof StoreMember,
+    @InjectModel(FileStorage) protected fileStorageModel: typeof FileStorage,
     private sequelize: Sequelize,
-    private posSessionService: PosSessionEntryService,
   ) {
     super(model);
   }
@@ -84,6 +83,10 @@ export class StoreService extends BaseService<Store> {
 
     return this.sequelize.transaction(async (t) => {
       const tx = { transaction: t };
+
+      if (dto.imageFileId !== undefined && dto.imageFileId !== null) {
+        await validateImageFileIdForAttachment(dto.imageFileId, this.fileStorageModel, tx);
+      }
 
       const store = await this.model.create(
         {
@@ -163,11 +166,20 @@ export class StoreService extends BaseService<Store> {
     });
   }
 
-  async getMembers(id: string) {
+  async getMembers(id: string, user: UserAuthPayload) {
+    const adminId = GET_ENV_VARIABLE('INITIAL_USER_ID');
+    const where: WhereOptions = {
+      storeId: id,
+    };
+
+    if (user.sub !== adminId) {
+      Object.assign(where, {
+        userId: { [Op.ne]: adminId },
+      });
+    }
+
     return await this.storeMemberModel.findAndCountAll({
-      where: {
-        storeId: id,
-      },
+      where,
       include: [
         {
           ...GET_USER_INCLUDE(),
@@ -212,6 +224,35 @@ export class StoreService extends BaseService<Store> {
     });
 
     return this.validateExisting(result);
+  }
+
+  async update(
+    id: string,
+    data: UpdateStoreDto,
+  ): Promise<Store> {
+    return this.sequelize.transaction(async (t) => {
+      const tx = { transaction: t };
+      const currentData = await this.findOne(id, tx);
+      return this.applyUpdate(currentData, data, tx);
+    });
+  }
+
+  private async applyUpdate(
+    currentData: Store,
+    data: UpdateStoreDto,
+    tx: TxOptions,
+  ) {
+    Object.assign(currentData, data);
+
+    if (currentData.changed('imageFileId')) {
+      await validateImageFileIdForAttachment(
+        currentData.imageFileId,
+        this.fileStorageModel,
+        tx,
+      );
+    }
+
+    return currentData.save({ ...tx, hooks: true });
   }
 
   findAndCountAll(

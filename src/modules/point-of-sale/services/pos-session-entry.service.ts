@@ -31,6 +31,7 @@ import { CacheService } from '../../../infrastructure/redis-provider/redis-cache
 import { SalesInvoice } from '../entities/sales-invoice.entity';
 import { PaymentMethod } from '../utils/pos.type';
 import { ClosePosSessionEntryDto } from '../dto/pos-session-entry/close-pos-session.dto';
+import { InferAttributes } from 'sequelize';
 
 const SESSION_TOTALS_CACHE_TTL_SECONDS = 5 * 60;
 
@@ -38,6 +39,12 @@ export type PosSessionStockRequirement = {
   itemId: string;
   qty: number;
   validateAvailable: boolean;
+};
+
+export type PosSessionWithSummary = InferAttributes<PosSessionEntry> & {
+  cash: number;
+  qris: number;
+  grandTotal: number;
 };
 
 @Injectable()
@@ -53,7 +60,7 @@ export class PosSessionEntryService {
     private readonly cacheService: CacheService,
     @InjectModel(SalesInvoice)
     private readonly salesInvoiceModel: typeof SalesInvoice,
-  ) {}
+  ) { }
 
   private sessionTotalsCacheKey(sessionId: string) {
     return `pos-session:${sessionId}:total-amount`;
@@ -142,8 +149,29 @@ export class PosSessionEntryService {
     await this.cacheService.del(this.sessionTotalsCacheKey(sessionId));
   }
 
-  async getSessionByStore(storeId: string, options?: TxOptions) {
-    return await this.model.findOne({
+  async findOne(storeId: string, id: string) {
+    const entity = await this.model.findOne({
+      where: {
+        id,
+        storeId,
+      },
+      include: [GET_POSSESSION_ENTRY_ITEM_INCLUDE()],
+    });
+    if (!entity) throw new NotFoundException('Session not found');
+
+    const totalObj = await this.getSessionTotals(entity.id);
+
+    return {
+      ...entity.get({ plain: true }),
+      ...totalObj,
+    }
+  }
+
+  async getSessionByStore(
+    storeId: string,
+    options?: TxOptions,
+  ): Promise<PosSessionWithSummary | null> {
+    const entity = await this.model.findOne({
       where: {
         status: PosSessionEntryStatus.ACTIVE,
         storeId,
@@ -151,6 +179,15 @@ export class PosSessionEntryService {
       include: [GET_POSSESSION_ENTRY_ITEM_INCLUDE()],
       ...options,
     });
+
+    if (!entity) return null;
+
+    const totalObj = await this.getSessionTotals(entity.id);
+
+    return {
+      ...entity.get({ plain: true }),
+      ...totalObj,
+    };
   }
 
   /** Memvalidasi dan mencatat konsumsi stok session dengan row lock dalam transaksi. */
@@ -234,11 +271,11 @@ export class PosSessionEntryService {
         const componentOpeningStock =
           componentItem.type === ItemType.ITEM_BUNDLE
             ? await this.getBundleOpeningStock(
-                componentItem,
-                openingStocks,
-                options,
-                nextAncestors,
-              )
+              componentItem,
+              openingStocks,
+              options,
+              nextAncestors,
+            )
             : (openingStocks.get(componentItem.id) ?? 0);
 
         return Math.floor(componentOpeningStock / component.qty);
@@ -386,20 +423,24 @@ export class PosSessionEntryService {
     });
   }
 
-  async closePos(storeId: string, closedBy: string, dto: ClosePosSessionEntryDto) {
+  async closePos(
+    storeId: string,
+    closedBy: string,
+    dto: ClosePosSessionEntryDto,
+  ) {
     const sessionId = await this.sequelize.transaction(async (t) => {
       const tx = { transaction: t };
 
-      const currentSession = await this.getSessionByStore(storeId);
+      const sessionData = await this.getSessionByStore(storeId, tx);
 
-      if (!currentSession)
+      if (!sessionData)
         throw new NotFoundException(`Session not found for storeId ${storeId}`);
+
+      const { grandTotal, cash, qris, ...currentSession } = sessionData;
 
       if (currentSession.status !== PosSessionEntryStatus.ACTIVE) {
         throw new ConflictException('POS session is already closed');
       }
-
-      const totals = await this.getSessionTotals(currentSession.id);
 
       const closingItems = new Map(
         dto.items.map((item) => [item.itemId, item.actualQty]),
@@ -416,7 +457,7 @@ export class PosSessionEntryService {
         );
       }
 
-      const expectedCash = currentSession.openingCash + totals.cash;
+      const expectedCash = currentSession.openingCash + cash;
       const cashDiff = dto.actualCash - expectedCash;
       const stockVariances = currentSession.items.filter((item) => {
         const actualQty = closingItems.get(item.itemId)!;
@@ -433,11 +474,17 @@ export class PosSessionEntryService {
         );
       }
 
-      for (const sessionItem of currentSession.items) {
-        sessionItem.closingQty = sessionItem.openingQty - sessionItem.soldQty;
-        sessionItem.actualQty = closingItems.get(sessionItem.itemId)!;
-        await sessionItem.save(tx);
-      }
+      await Promise.all(
+        currentSession.items.map(async (item) => {
+          await this.posSessionEntryItemModel.update(
+            {
+              closingQty: item.openingQty - item.soldQty,
+              actualQty: closingItems.get(item.itemId)!,
+            },
+            { where: { id: item.id }, ...tx },
+          );
+        }),
+      );
 
       await Promise.all(
         currentSession.items.map(async (m) => {
@@ -457,13 +504,18 @@ export class PosSessionEntryService {
           );
         }),
       );
-      currentSession.actualCash = dto.actualCash;
-      currentSession.remarks = dto.remarks ?? null;
-      currentSession.closedBy = closedBy;
-      currentSession.status = PosSessionEntryStatus.CLOSED;
-      currentSession.closedAt = new Date().toISOString();
 
-      await currentSession.save(tx);
+      await this.model.update(
+        {
+          actualCash: dto.actualCash,
+          remarks: dto.remarks ?? null,
+          closedBy: closedBy,
+          status: PosSessionEntryStatus.CLOSED,
+          closedAt: new Date().toISOString(),
+        },
+        { where: { id: currentSession.id }, ...tx },
+      );
+
       return currentSession.id;
     });
     await this.invalidateSessionTotals(sessionId);

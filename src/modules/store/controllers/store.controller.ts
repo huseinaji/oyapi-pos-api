@@ -108,8 +108,11 @@ export class StoreController {
   })
   @UseGuards(StoreAcessRoleGuard)
   @Get(':id/members')
-  getStoreMembers(@Param('id') id: string) {
-    return this.storeService.getMembers(id);
+  getStoreMembers(
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.storeService.getMembers(id, req.user.userPayload);
   }
 
   @ApiOperation({

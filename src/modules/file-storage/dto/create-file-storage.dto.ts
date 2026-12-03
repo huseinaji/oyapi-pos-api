@@ -5,4 +5,5 @@ export class CreateFileStorageDto extends PickType(BaseFileStorageDto, [
   'objectKey',
   'mimeType',
   'status',
+  'purpose'
 ]) {}

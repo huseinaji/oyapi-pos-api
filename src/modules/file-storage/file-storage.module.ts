@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { User } from '../user/entities/user.entity';
 import { S3ProviderModule } from '../../infrastructure/s3-provider/s3-provider.module';
 import { FileStorage } from './entities/file-storage.entity';
 import { FileStorageService } from './file-storage.service';

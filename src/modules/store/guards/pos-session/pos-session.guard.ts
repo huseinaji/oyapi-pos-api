@@ -24,7 +24,7 @@ export class PosSessionGuard implements CanActivate {
       );
     }
 
-    req.posSession = posSessionData.get({ plain: true });
+    req.posSession = posSessionData;
 
     return true;
   }

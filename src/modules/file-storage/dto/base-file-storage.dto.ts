@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { FilePurpose, FileStorageStatus } from '../utils/types/file-upload.types';
 
 export class BaseFileStorageDto {
   @ApiProperty({
@@ -18,9 +19,14 @@ export class BaseFileStorageDto {
     example: '01J8Q2M6K4N7P9R3T5V0W1X2YZ',
     readOnly: true,
   })
-  @IsOptional()
   @IsString()
-  userId: string | null;
+  userId: string;
+
+  @ApiProperty({
+    enum: FilePurpose
+  })
+  @IsEnum(FilePurpose)
+  purpose: FilePurpose;
 
   @ApiProperty({
     type: String,
@@ -42,12 +48,11 @@ export class BaseFileStorageDto {
   mimeType: string;
 
   @ApiProperty({
-    type: String,
+    enum: FileStorageStatus,
     description: 'File status',
-    example: 'uploaded',
   })
-  @IsString()
+  @IsEnum(FileStorageStatus)
   @IsNotEmpty()
-  @MaxLength(255)
-  status: string;
+  @MaxLength(100)
+  status: FileStorageStatus;
 }

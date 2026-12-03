@@ -23,7 +23,8 @@ export class S3ProviderService {
     this.bucket = GET_ENV_VARIABLE('AWS_S3_BUCKET');
 
     this.s3Client = new S3Client({
-      region: this.region,
+      forcePathStyle: true,
+      endpoint: GET_ENV_VARIABLE('AWS_ENDPOINT_URL_S3'),
       credentials: {
         accessKeyId: GET_ENV_VARIABLE('AWS_ACCESS_KEY_ID'),
         secretAccessKey: GET_ENV_VARIABLE('AWS_SECRET_ACCESS_KEY'),

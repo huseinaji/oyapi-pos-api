@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
+  Param,
   Post,
   Query,
   Req,
@@ -23,7 +25,7 @@ import { StoreRole } from '../utils/store.types';
 @UseGuards(StoreAcessRoleGuard)
 @Controller({ path: 'store/:id/pos-session', version: '1' })
 export class StorePosSessionController {
-  constructor(private posSessionService: PosSessionEntryService) {}
+  constructor(private posSessionService: PosSessionEntryService) { }
 
   @ApiOperation({
     summary: 'Open a POS session',
@@ -48,14 +50,20 @@ export class StorePosSessionController {
     );
   }
 
-  @ApiOperation({
-    summary: 'Get the current POS session',
-    description:
-      'Returns the active POS session for the current store, if one exists.',
-  })
+  @Get(':sessionId')
+  findOne(@Req() req: FastifyRequest, @Param('sessionId') sessionId: string) {
+    return this.posSessionService.findOne(req.storeSession.storeId, sessionId);
+  }
+
+  @ApiOperation({ summary: 'Get the current POS session', description: 'Returns the active POS session for the current store, if one exists.' })
   @Get('current-session')
-  getCurrentSession(@Req() req: FastifyRequest) {
-    return this.posSessionService.getSessionByStore(req.storeSession.storeId);
+  async getCurrentSession(
+    @Req() req: FastifyRequest,
+  ) {
+    const data = await this.posSessionService.getSessionByStore(req.storeSession.storeId);
+
+    if (!data) throw new NotFoundException('Current active session not found');
+    return data;
   }
 
   @ApiOperation({

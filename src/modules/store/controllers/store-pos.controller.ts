@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  InternalServerErrorException,
   Param,
   Post,
   Req,
@@ -30,10 +31,11 @@ export class StorePOSController {
     @Req() req: FastifyRequest,
     @Body() data: CreateStorePOSDto,
   ) {
+    if (!req.posSession) throw new InternalServerErrorException('req possession not found');
     return this.posService.createTransaction(
       {
         ...data,
-        posSessionId: req.posSession!.id,
+        posSessionId: req.posSession.id,
         storeId: req.storeSession.storeId,
       },
       req.user.userPayload,
@@ -44,7 +46,8 @@ export class StorePOSController {
   @UseGuards(PosSessionGuard)
   @Get('sellable-item')
   findAllSellableItem(@Req() req: FastifyRequest) {
-    return this.posService.findAllSellableItem(req['posSession'] as PosSessionEntry, req.storeSession.storeId);
+    if (!req.posSession) throw new InternalServerErrorException('req possession not found');
+    return this.posService.findAllSellableItem(req.posSession, req.storeSession.storeId);
   }
 
   @ApiOperation({ summary: 'Delete a sales transaction', description: 'Deletes the sales invoice identified by salesInvoiceId.' })

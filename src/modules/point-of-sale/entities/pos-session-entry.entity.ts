@@ -48,6 +48,7 @@ export class PosSessionEntry extends BaseModel {
   })
   declare openingCash: number;
 
+  // actual cash on drawer count when session closed
   @Column({
     type: DataType.INTEGER,
     allowNull: true,

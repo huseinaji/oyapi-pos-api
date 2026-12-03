@@ -19,6 +19,10 @@ module.exports = {
         onUpdate: 'CASCADE',
         onDelete: 'SET NULL',
       },
+      purpose: {
+        type: Sequelize.STRING,
+        allowNull: false,
+      },
       object_key: {
         type: Sequelize.TEXT,
         allowNull: false,
