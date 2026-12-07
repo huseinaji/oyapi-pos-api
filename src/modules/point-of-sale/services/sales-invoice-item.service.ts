@@ -1,12 +1,11 @@
 import {
   BadRequestException,
   Injectable,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { SalesInvoiceItem } from '../entities/sales-invoice-item.entity';
 import { InjectModel } from '@nestjs/sequelize';
+import { CreateSalesInvoiceItemDto } from '../dto/sales-invoice-item/create-sales-invoice-item.dto';
 import { BaseService, TxOptions } from '../../../common/base/base.service';
-import { CreateSalesInvoiceItemDto } from '../dto/create-sales-invoice-item.dto';
 import { Item } from '../../inventory/entities/item.entity';
 import { ItemService } from '../../inventory/services/item.service';
 import {
