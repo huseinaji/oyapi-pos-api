@@ -4,46 +4,44 @@ import {
   ValidationOptions,
 } from 'class-validator';
 
-export function validateTime<T>(
-  endDateValue: T,
+export function validateDateTime(
+  endDateTime: string,
   args: ValidationArguments,
 ): boolean {
-  const target = args.object as any; // Mengambil seluruh object DTO yang sedang divalidasi
+  const target = args.object as any;
+  const startDateTime = target.startDateTime;
 
-  const startDate = target.startDate;
-  const startTime = target.startTime;
-  const endTime = target.endTime;
-
-  // Jika salah satu data belum diisi, lewati validasi (biarkan validator seperti @IsNotEmpty yang menangani)
-  if (!startDate || !startTime || !endDateValue || !endTime) {
+  if (!startDateTime || !endDateTime) {
     return true;
   }
 
-  // Gunakan format ISO yang valid agar aman di semua environment (Node.js/Browser)
-  const startDateTime = new Date(`${startDate}T${startTime}:00`);
-  const endDateTime = new Date(`${endDateValue}T${endTime}:00`);
+  const start = new Date(startDateTime);
+  const end = new Date(endDateTime);
 
-  // Pastikan tanggal valid sebelum dibandingkan
-  if (isNaN(startDateTime.getTime()) || !isNaN(endDateTime.getTime())) {
-    return endDateTime > startDateTime;
+  if (
+    isNaN(start.getTime()) ||
+    isNaN(end.getTime())
+  ) {
+    return true;
   }
 
-  return false;
+  return end > start;
 }
 
-export function IsEndDateAfterStartDate(validationOptions?: ValidationOptions) {
-  return function (object: Object, propertyName: string) {
+export function IsEndDateTimeAfterStartDate(
+  validationOptions?: ValidationOptions,
+) {
+  return function (object: object, propertyName: string) {
     registerDecorator({
-      name: 'isEndDateAfterStartDate',
+      name: 'isEndDateTimeAfterStartDate',
       target: object.constructor,
-      propertyName: propertyName,
+      propertyName,
       options: validationOptions,
       validator: {
-        validate: validateTime,
+        validate: validateDateTime,
         defaultMessage: () =>
-          'end date and time must be greater than start date and time',
+          'endDateTime must be greater than startDateTime',
       },
     });
   };
 }
-

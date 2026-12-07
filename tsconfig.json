@@ -22,5 +22,11 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "strictPropertyInitialization": false,
+
+    "paths": {
+      "@common/*": ["./src/common/*"],
+      "@modules/*": ["./src/modules"],
+      "@infrastructure/*:": ["./src/infrastructure"],
+    }
   }
 }

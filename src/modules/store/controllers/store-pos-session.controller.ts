@@ -13,17 +13,23 @@ import { PosSessionEntryService } from '../../point-of-sale/services/pos-session
 import type { FastifyRequest } from 'fastify';
 import { UserAuthPayload } from '../../auth/utils/auth.type';
 import { CreateStorePosSessionEntryDto } from '../dto/create-pos-session-entry.dto';
-import { QueryPosSessionEntryDto } from '../../point-of-sale/dto/query-pos-session-entry.dto';
+import { QueryPosSessionEntryDto } from '../../point-of-sale/dto/pos-session-entry/query-pos-session-entry.dto';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { StoreAcessRoleGuard } from '../guards/store-acess-role/store-acess-role.guard';
-import { ClosePosSessionEntryDto } from '../../point-of-sale/dto/close-pos-session.dto';
+import { ClosePosSessionEntryDto } from '../../point-of-sale/dto/pos-session-entry/close-pos-session.dto';
+import { StoreAccess } from '../utils/decorators/store.decorator';
+import { StoreRole } from '../utils/store.types';
 
 @UseGuards(StoreAcessRoleGuard)
 @Controller({ path: 'store/:id/pos-session', version: '1' })
 export class StorePosSessionController {
-  constructor(private posSessionService: PosSessionEntryService) { }
+  constructor(private posSessionService: PosSessionEntryService) {}
 
-  @ApiOperation({ summary: 'Open a POS session', description: 'Opens a POS session for the current store. Optional opening quantities can be supplied for items.' })
+  @ApiOperation({
+    summary: 'Open a POS session',
+    description:
+      'Opens a POS session for the current store. Optional opening quantities can be supplied for items.',
+  })
   @ApiParam({
     name: 'id',
     description: 'ID of the store for this POS session.',
@@ -42,32 +48,45 @@ export class StorePosSessionController {
     );
   }
 
-  @ApiOperation({ summary: 'Get the current POS session', description: 'Returns the active POS session for the current store, if one exists.' })
+  @ApiOperation({
+    summary: 'Get the current POS session',
+    description:
+      'Returns the active POS session for the current store, if one exists.',
+  })
   @Get('current-session')
-  getCurrentSession(
-    @Req() req: FastifyRequest,
-  ) {
+  getCurrentSession(@Req() req: FastifyRequest) {
     return this.posSessionService.getSessionByStore(req.storeSession.storeId);
   }
 
-  @ApiOperation({ summary: 'List POS sessions', description: 'Returns POS sessions matching the supplied filters and pagination settings.' })
+  @ApiOperation({
+    summary: 'List POS sessions',
+    description:
+      'Returns POS sessions matching the supplied filters and pagination settings.',
+  })
   @ApiParam({
     name: 'id',
     description: 'ID of the store whose POS sessions are requested.',
   })
+  @StoreAccess({ roles: [StoreRole.ADMIN] })
   @Get()
   getAllPosSession(
     @Query() query: QueryPosSessionEntryDto,
     @Req() req: FastifyRequest,
     @Query() pagination: PaginationDto = new PaginationDto(),
   ) {
-    return this.posSessionService.findAndCountAll({
-      ...query,
-      storeId: req.storeSession.storeId,
-    }, pagination);
+    return this.posSessionService.findAndCountAll(
+      {
+        ...query,
+        storeId: req.storeSession.storeId,
+      },
+      pagination,
+    );
   }
 
-  @ApiOperation({ summary: 'Close the current POS session', description: 'Closes the active POS session for the current store.' })
+  @ApiOperation({
+    summary: 'Close the current POS session',
+    description: 'Closes the active POS session for the current store.',
+  })
   @ApiParam({
     name: 'id',
     description: 'ID of the store whose active POS session will be closed.',

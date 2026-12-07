@@ -7,7 +7,7 @@ import {
 import { BasePosSessionEntryDto } from './base-pos-session-entry.dto';
 import { IsArray, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { BasePosSessionEntryItemDto } from './base-pos-session-entry-item.dto';
+import { BasePosSessionEntryItemDto } from '../pos-session-entry-item/base-pos-session-entry-item.dto';
 
 export class ClosePosSessionItemDto extends PickType(
   BasePosSessionEntryItemDto,

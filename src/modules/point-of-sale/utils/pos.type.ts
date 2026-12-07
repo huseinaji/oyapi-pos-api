@@ -6,6 +6,7 @@ export enum PaymentMethod {
 export enum SalesInvoiceStatus {
   PENDING = 'pending',
   COMPLETED = 'compeleted',
+  CANCELLED = 'cancelled',
 }
 
 export enum PosSessionEntryStatus {

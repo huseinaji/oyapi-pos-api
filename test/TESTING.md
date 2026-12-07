@@ -1,8 +1,24 @@
 # Panduan Live API E2E
 
-`api.e2e-spec.ts` menjalankan integration test terhadap API NestJS yang sudah
+`test/e2e/api/api.e2e-spec.ts` menjalankan integration test terhadap API NestJS yang sudah
 berjalan. Test menggunakan HTTP sungguhan, session cookie, database, Redis, dan
 Swagger lokal; test ini bukan pengganti unit test.
+
+## Struktur
+
+```text
+test/
+├── e2e/
+│   └── api/
+│       └── api.e2e-spec.ts
+├── jest-api-e2e.json
+└── TESTING.md
+```
+
+Suite disusun berurutan dalam `describe` per module/controller agar fixture
+dasar, store, item, POS session, invoice, dan cleanup dapat dibagikan. Nama
+`describe` mengikuti nama controller sehingga perubahan atau kegagalan mudah
+dipetakan ke area yang bersangkutan.
 
 ## Prasyarat
 

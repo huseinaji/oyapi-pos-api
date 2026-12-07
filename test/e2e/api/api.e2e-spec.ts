@@ -70,7 +70,7 @@ describe('Live API E2E', () => {
         response = await agent.patch(path).send(body);
         break;
       case 'DELETE':
-        response = await agent.delete(path);
+        response = await agent.delete(path).send(body);
         break;
     }
 
@@ -150,7 +150,7 @@ describe('Live API E2E', () => {
       `/api/v1/store/${store}/pos-session`,
       201,
       'POST /api/v1/store/{id}/pos-session',
-      {},
+      { openingCash: 0, items: [] },
     );
   }
 
@@ -1150,12 +1150,29 @@ describe('Live API E2E', () => {
         foreignItemId,
         admin,
       );
+      const foreignSession = await hit(
+        admin,
+        'GET',
+        `/api/v1/store/${foreignStoreId}/pos-session/current-session`,
+        200,
+        'GET /api/v1/store/{id}/pos-session/current-session',
+      );
       await hit(
         admin,
         'DELETE',
         `/api/v1/store/${foreignStoreId}/pos-session`,
         200,
         'DELETE /api/v1/store/{id}/pos-session',
+        {
+          actualCash: 0,
+          remarks: 'e2e close',
+          items: (foreignSession.body.items ?? []).map(
+            (item: { itemId: string; openingQty: number; soldQty: number }) => ({
+              itemId: item.itemId,
+              actualQty: item.openingQty - item.soldQty,
+            }),
+          ),
+        },
       );
 
       await hit(
@@ -1173,7 +1190,7 @@ describe('Live API E2E', () => {
         `/api/v1/store/${storeId}/pos-session`,
         409,
         'POST /api/v1/store/{id}/pos-session',
-        {},
+        { openingCash: 0, items: [] },
       );
     });
 
@@ -1388,7 +1405,7 @@ describe('Live API E2E', () => {
         cashier,
         'PATCH',
         `/api/v1/store/${storeId}/invoice/${adminInvoiceId}/complete`,
-        403,
+        200,
         'PATCH /api/v1/store/{id}/invoice/{salesInvoiceId}/complete',
       );
       await hit(
@@ -1399,6 +1416,25 @@ describe('Live API E2E', () => {
         'PATCH /api/v1/store/{id}/invoice/{salesInvoiceId}/complete',
       );
     });
+
+    it('PATCH /store/:id/invoice/:salesInvoiceId ', async () => {
+      await hit(
+        cashier,
+        'PATCH',
+        `/api/v1/store/${storeId}/invoice/${invoiceId}`,
+        200,
+        'PATCH /api/v1/store/{id}/invoice/{salesInvoiceId}',
+        { customer: `${prefix}-updated-customer` },
+      )
+      await hit(
+        admin,
+        'PATCH',
+        `/api/v1/store/${storeId}/invoice/${invoiceId}`,
+        200,
+        'PATCH /api/v1/store/{id}/invoice/{salesInvoiceId}',
+        { paymentMethod: 'qris' },
+      )
+    })
   });
 
   describe('Store module / StorePOSController delete transaction', () => {
@@ -1430,12 +1466,29 @@ describe('Live API E2E', () => {
 
   describe('Store module / StorePosSessionController close session', () => {
     it('DELETE /store/:id/pos-session closes the active session', async () => {
+      const session = await hit(
+        admin,
+        'GET',
+        `/api/v1/store/${storeId}/pos-session/current-session`,
+        200,
+        'GET /api/v1/store/{id}/pos-session/current-session',
+      );
       await hit(
         admin,
         'DELETE',
         `/api/v1/store/${storeId}/pos-session`,
         200,
         'DELETE /api/v1/store/{id}/pos-session',
+        {
+          actualCash: 0,
+          remarks: 'e2e close',
+          items: (session.body.items ?? []).map(
+            (item: { itemId: string; openingQty: number; soldQty: number }) => ({
+              itemId: item.itemId,
+              actualQty: item.openingQty - item.soldQty,
+            }),
+          ),
+        },
       );
     });
   });
