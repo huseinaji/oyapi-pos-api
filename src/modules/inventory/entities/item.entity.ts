@@ -16,6 +16,7 @@ import { Bin } from './bin.entity';
 import { Store } from '../../store/entities/store.entity';
 import { ItemCategory } from './item-category.entity';
 import { ItemBundleComponent } from './item-bundle-component.entity';
+import { FileStorage } from '../../file-storage/entities/file-storage.entity';
 
 @Table({
   timestamps: true,
@@ -27,6 +28,17 @@ export class Item extends BaseModel {
 
   @BelongsTo(() => Store)
   declare store: Store;
+
+  @ForeignKey(() => FileStorage)
+  @Column({ type: DataType.STRING(26), allowNull: true })
+  declare imageFileId: string | null;
+
+  @BelongsTo(() => FileStorage, {
+    foreignKey: 'imageFileId',
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  })
+  declare imageFile: FileStorage | null;
 
   @Column({ type: DataType.STRING, allowNull: false, unique: true })
   declare name: string;

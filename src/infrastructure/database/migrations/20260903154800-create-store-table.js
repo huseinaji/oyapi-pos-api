@@ -13,9 +13,6 @@ module.exports = {
         type: Sequelize.STRING,
         allowNull: false,
       },
-      image_url: {
-        type: Sequelize.STRING,
-      },
       address: {
         type: Sequelize.STRING,
       },

@@ -14,6 +14,7 @@ import { ItemBundleComponentService } from './services/item-bundle-component.ser
 import { StockAdjustmentService } from './services/stock-adjustment.service';
 import { StockAdjustment } from './entities/stock-adjustment.entity';
 import { StockAdjustmentItem } from './entities/stock-adjustment-item.entity';
+import { FileStorage } from '../file-storage/entities/file-storage.entity';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { StockAdjustmentItem } from './entities/stock-adjustment-item.entity';
       ItemBundleComponent,
       StockAdjustment,
       StockAdjustmentItem,
+      FileStorage,
     ]),
   ],
   controllers: [ItemController],

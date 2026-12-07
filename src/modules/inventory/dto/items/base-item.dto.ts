@@ -1,5 +1,11 @@
-import { ApiProperty } from "@nestjs/swagger";
-import { IsBoolean, IsEnum, IsNumber, IsString } from "class-validator";
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsBoolean,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { ItemStatus, ItemType, ItemUOM } from "../../utils/types/item.type";
 import { Type } from "class-transformer";
 
@@ -11,6 +17,15 @@ export class BaseItemDto {
   @ApiProperty({ type: String, description: 'Display name of the item', example: 'Arabica Coffee 250g' })
   @IsString()
   name: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'ID of the file-storage record used as this item image',
+  })
+  @IsOptional()
+  @IsString()
+  imageFileId?: string | null;
 
   @ApiProperty({ enum: ItemStatus, description: 'Current availability status of the item' })
   @IsEnum(ItemStatus)

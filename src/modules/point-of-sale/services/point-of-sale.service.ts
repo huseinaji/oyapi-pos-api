@@ -5,7 +5,7 @@ import { SalesInvoiceService } from './sales-invoice.service';
 import { Sequelize } from 'sequelize-typescript';
 import { SalesInvoiceItemService } from './sales-invoice-item.service';
 import { SalesInvoiceItem } from '../entities/sales-invoice-item.entity';
-import { PosSessionEntryService } from './pos-session-entry.service';
+import { PosSessionEntryService, PosSessionWithSummary } from './pos-session-entry.service';
 import { ItemService } from '../../inventory/services/item.service';
 import { Item } from '../../inventory/entities/item.entity';
 import { PosSessionEntryItem } from '../entities/pos-session-entry-item.entity';
@@ -63,7 +63,7 @@ export class PointOfsaleService {
     });
   }
 
-  async findAllSellableItem(posSession: PosSessionEntry, storeId: string) {
+  async findAllSellableItem(posSession: PosSessionWithSummary, storeId: string) {
     //check store session
     // ambil semua store session item
     // untuk item finished good, ambil semua item finished good dan item component

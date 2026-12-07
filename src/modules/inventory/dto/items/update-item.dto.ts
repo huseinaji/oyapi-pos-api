@@ -10,6 +10,7 @@ export class UpdateItemDto extends PartialType(
     'basePrice',
     'sellingPrice',
     'description',
-    'status'
+    'status',
+    'imageFileId',
   ]),
 ) { }

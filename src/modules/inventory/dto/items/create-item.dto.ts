@@ -32,7 +32,9 @@ const mandatoryFields = [
 
 export class CreateItemDto extends IntersectionType(
   PickType(BaseItemDto, mandatoryFields),
-  PartialType(PickType(BaseItemDto, ['description', 'categoryId'])),
+  PartialType(
+    PickType(BaseItemDto, ['description', 'categoryId', 'imageFileId']),
+  ),
 ) {
   @ApiProperty({ type: Number, description: 'Starting on-hand stock. Required for regular items; not used for bundle items.', example: 25, minimum: 1, required: false })
   @IsEmpty({ validateIf: (o) => o.type === ItemType.ITEM_BUNDLE })

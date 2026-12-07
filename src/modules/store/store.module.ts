@@ -11,10 +11,11 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { StoreItemController } from './controllers/store-item.controller';
 import { StoreInvoiceController } from './controllers/store-invoice.controller';
 import { StorePosSessionController } from './controllers/store-pos-session.controller';
+import { FileStorage } from '../file-storage/entities/file-storage.entity';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([Store, StoreMember]),
+    SequelizeModule.forFeature([Store, StoreMember, FileStorage]),
     PointOfSaleModule,
     InventoryModule,
   ],

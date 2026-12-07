@@ -13,6 +13,7 @@ import {
 import { User } from '../../user/entities/user.entity';
 import { StoreStatus } from '../utils/store.types';
 import { StoreMember } from './store-member.entity';
+import { FileStorage } from '../../file-storage/entities/file-storage.entity';
 
 @Table({
   timestamps: true,
@@ -25,10 +26,21 @@ export class Store extends BaseModel implements AuditableCreatorModel {
     allowNull: false,
   })
   declare name: string;
+
+  @ForeignKey(() => FileStorage)
   @Column({
-    type: DataType.STRING,
+    type: DataType.STRING(26),
+    allowNull: true,
   })
-  declare imageUrl: string;
+  declare imageFileId: string | null;
+
+  @BelongsTo(() => FileStorage, {
+    foreignKey: 'imageFileId',
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  })
+  declare imageFile: FileStorage | null;
+
   @Column({
     type: DataType.STRING,
   })

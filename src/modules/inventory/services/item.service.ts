@@ -27,6 +27,8 @@ import { Bin } from '../entities/bin.entity';
 import { ItemBundleComponent } from '../entities/item-bundle-component.entity';
 import { HandleSequelizeErrors } from '../../../common/decorator/db-err-handler';
 import { GET_ITEMBUNDLECOMPONENT_INCLUDE } from '../utils/includes/item-bundle-component.include';
+import { validateImageFileIdForAttachment } from '../../file-storage/utils/file-upload-policy';
+import { FileStorage } from '../../file-storage/entities/file-storage.entity';
 
 @Injectable()
 export class ItemService {
@@ -37,6 +39,7 @@ export class ItemService {
     protected itemBundleComponentModel: typeof ItemBundleComponent,
     private readonly stockLedgerService: StockLedgerEntryService,
     private sequelize: Sequelize,
+    @InjectModel(FileStorage) protected fileStorageModel: typeof FileStorage,
   ) {}
 
   private validateExisting(entity: Item | null, id?: string) {
@@ -110,11 +113,16 @@ export class ItemService {
       );
     }
 
-    const records = await Promise.all(data.map(async (d) => {
-      const compItemData = await this.findOne(d.componentItemId, options);
-      if (compItemData.type !== ItemType.RAW_MATERIAL) throw new UnprocessableEntityException('Only raw material item can be component item');
-      return { ...d, itemId: itemData.id }
-    }));
+    const records = await Promise.all(
+      data.map(async (d) => {
+        const compItemData = await this.findOne(d.componentItemId, options);
+        if (compItemData.type !== ItemType.RAW_MATERIAL)
+          throw new UnprocessableEntityException(
+            'Only raw material item can be component item',
+          );
+        return { ...d, itemId: itemData.id };
+      }),
+    );
 
     return this.itemBundleComponentModel.bulkCreate(records, options);
   }
@@ -125,6 +133,10 @@ export class ItemService {
 
     return await this.sequelize.transaction(async (t) => {
       const tx = { transaction: t };
+
+      if (dto.imageFileId !== undefined && dto.imageFileId !== null) {
+        await validateImageFileIdForAttachment(dto.imageFileId, this.fileStorageModel, tx);
+      }
 
       const itemData = await this.model.create(
         {
@@ -222,36 +234,53 @@ export class ItemService {
       where: {
         type: { [Op.ne]: ItemType.RAW_MATERIAL },
         status: ItemStatus.ACTIVE,
-        storeId
+        storeId,
       },
       include: [GET_ITEMBUNDLECOMPONENT_INCLUDE()],
     });
   }
 
   async update(id: string, data: UpdateItemDto) {
-    const currentData = await this.findOne(id);
-    return this.updateItem(currentData, data);
+    return this.sequelize.transaction(async (t) => {
+      const tx = { transaction: t };
+      const currentData = await this.findOne(id, tx);
+      return this.applyUpdate(currentData, data, tx);
+    });
   }
 
   async updateForStore(id: string, storeId: string, data: UpdateItemDto) {
-    const currentData = await this.findOneForStore(id, storeId);
-    return this.updateItem(currentData, data);
+    return this.sequelize.transaction(async (t) => {
+      const tx = { transaction: t };
+      const currentData = await this.findOneForStore(id, storeId, tx);
+      return this.applyUpdate(currentData, data, tx);
+    });
   }
 
-  private async updateItem(currentData: Item, data: UpdateItemDto) {
+  private async applyUpdate(
+    currentData: Item, // sesuaikan dengan nama model kamu
+    data: UpdateItemDto,
+    tx: TxOptions,
+  ) {
     const statusIsChanging =
       data.status !== undefined && data.status !== currentData.status;
 
     if (statusIsChanging && currentData.type === ItemType.RAW_MATERIAL) {
-      throw new BadRequestException('Raw material item status cannot be changed');
+      throw new BadRequestException(
+        'Raw material item status cannot be changed',
+      );
     }
 
-    return await currentData.update(
-      {
-        ...data,
-      },
-      { hooks: true },
-    );
+    Object.assign(currentData, data);
+
+    if (currentData.changed('imageFileId')) {
+      await validateImageFileIdForAttachment(
+        currentData.imageFileId,
+        this.fileStorageModel,
+        tx,
+      );
+    }
+
+    return currentData.save({ ...tx, hooks: true });
   }
 
   async remove(id: string) {

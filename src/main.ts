@@ -14,10 +14,12 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import fastifyCookie from '@fastify/cookie';
+import fastifyMultipart from '@fastify/multipart';
 import fastifySession from '@fastify/session';
 import Redis from 'ioredis';
 import RedisStore from 'fastify-session-redis-store';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
+import { FILE_UPLOAD_MULTIPART_LIMITS } from './modules/file-storage/utils/file-upload-policy';
 
 const IS_PROD = GET_ENV_VARIABLE('NODE_ENV') === 'production';
 const CORS_ORIGINS = GET_ENV_VARIABLE('CORS_ORIGINS', '')
@@ -45,15 +47,19 @@ async function bootstrap() {
   const fastify = app.getHttpAdapter().getInstance();
 
   await fastify.register(fastifyCookie);
+  await fastify.register(fastifyMultipart, {
+    limits: FILE_UPLOAD_MULTIPART_LIMITS,
+    throwFileSizeLimit: true,
+  });
 
   await fastify.register(fastifySession, {
     secret: GET_ENV_VARIABLE('SESSION_SECRET'),
-    store: sessionStore,
     cookie: {
       httpOnly: true,
       secure: !IS_PROD ? false : true, // true kalau production + HTTPS
       sameSite: 'lax',
       path: '/',
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
     },
   });
 

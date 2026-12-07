@@ -5,6 +5,6 @@ export function GET_STORE_INCLUDE(): IncludeOptions {
   return {
     model: Store,
     required: false,
-    attributes: ['name', 'imageUrl', 'address', 'phone'],
+    attributes: ['name', 'imageFileId', 'address', 'phone'],
   };
 }

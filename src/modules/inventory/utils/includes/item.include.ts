@@ -5,6 +5,6 @@ export function GET_ITEM_INCLUDE(): IncludeOptions {
   return {
     model: Item,
     required: false,
-    attributes: ['name', 'description', 'uom', 'sellingPrice']
+    attributes: ['name', 'description', 'uom', 'sellingPrice', 'imageFileId'],
   }
 }
