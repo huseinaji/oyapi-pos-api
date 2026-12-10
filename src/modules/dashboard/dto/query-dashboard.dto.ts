@@ -6,7 +6,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { DashboardPeriod } from '../utils/dashboard.types';
-import { IsEndDateTimeAfterStartDate } from '@common/decorator/is-enddate-after-startdate.decorator';
+import { IsEndDateTimeAfterStartDate } from '../../../common/decorator/is-enddate-after-startdate.decorator';
 import { Type } from 'class-transformer';
 
 export class QueryDashboardDto {
