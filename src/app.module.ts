@@ -19,6 +19,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { FileStorageModule } from './modules/file-storage/file-storage.module';
+import { StoreSettingModule } from './modules/store-setting/store-setting.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { FileStorageModule } from './modules/file-storage/file-storage.module';
     DashboardModule,
     S3ProviderModule,
     FileStorageModule,
+    StoreSettingModule,
   ],
   providers: [
     {

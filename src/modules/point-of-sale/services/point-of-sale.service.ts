@@ -5,11 +5,15 @@ import { SalesInvoiceService } from './sales-invoice.service';
 import { Sequelize } from 'sequelize-typescript';
 import { SalesInvoiceItemService } from './sales-invoice-item.service';
 import { SalesInvoiceItem } from '../entities/sales-invoice-item.entity';
-import { PosSessionEntryService, PosSessionWithSummary } from './pos-session-entry.service';
+import {
+  PosSessionEntryService,
+  PosSessionWithSummary,
+} from './pos-session-entry.service';
 import { ItemService } from '../../inventory/services/item.service';
 import { Item } from '../../inventory/entities/item.entity';
 import { PosSessionEntryItem } from '../entities/pos-session-entry-item.entity';
 import { PosSessionEntry } from '../entities/pos-session-entry.entity';
+import { StoreSettingService } from '../../store-setting/store-setting.service';
 
 @Injectable()
 export class PointOfsaleService {
@@ -19,7 +23,8 @@ export class PointOfsaleService {
     private readonly posSessionEntryService: PosSessionEntryService,
     private readonly itemService: ItemService,
     private sequelize: Sequelize,
-  ) { }
+    private readonly storeSettingService: StoreSettingService,
+  ) {}
 
   calculateTotalAmount(items: SalesInvoiceItem[]): number {
     const amountMap = items.map((item) => item.amount);
@@ -44,9 +49,11 @@ export class PointOfsaleService {
         tx,
       );
 
-      const currentSession = await this.posSessionEntryService.getSessionByStore(data.storeId);
+      const currentSession =
+        await this.posSessionEntryService.getSessionByStore(data.storeId);
 
-      if (!currentSession) throw new BadRequestException('There is no session available');
+      if (!currentSession)
+        throw new BadRequestException('There is no session available');
 
       const invoiceItems = await this.salesInvoiceItemService.generateFromSI(
         invoice.id,
@@ -58,12 +65,21 @@ export class PointOfsaleService {
 
       invoice.totalAmount = this.calculateTotalAmount(invoiceItems);
       await invoice.save(tx);
-
+      
+      // temporary kalkulasi total amount tiap ada transaksi
+      await this.posSessionEntryService.incrementSessionTotal(
+        data.posSessionId,
+        data.paymentMethod,
+        invoice.totalAmount,
+      );
       return invoice;
     });
   }
 
-  async findAllSellableItem(posSession: PosSessionWithSummary, storeId: string) {
+  async findAllSellableItem(
+    posSession: PosSessionWithSummary,
+    storeId: string,
+  ) {
     //check store session
     // ambil semua store session item
     // untuk item finished good, ambil semua item finished good dan item component
@@ -72,8 +88,14 @@ export class PointOfsaleService {
     const storeSessionItem = posSession.items;
 
     const items = await this.itemService.findAllSellableItem(storeId);
+    const storeSetting =
+      await this.storeSettingService.getStoreSettings(storeId);
 
-    const result = this.mapSessionItemWithInventoryItem(storeSessionItem, items);
+    const result = this.mapSessionItemWithInventoryItem(
+      storeSessionItem,
+      items,
+      storeSetting.allowNegativeStock,
+    );
 
     return result;
   }
@@ -81,12 +103,10 @@ export class PointOfsaleService {
   private mapSessionItemWithInventoryItem(
     sessionItems: PosSessionEntryItem[],
     items: Item[],
+    allowNegativeStock: boolean,
   ) {
     const sessionItemMap = new Map(
-      sessionItems.map((sessionItem) => [
-        sessionItem.itemId,
-        sessionItem
-      ]),
+      sessionItems.map((sessionItem) => [sessionItem.itemId, sessionItem]),
     );
 
     const result = items
@@ -97,9 +117,7 @@ export class PointOfsaleService {
         const sessionItem = sessionItemMap.get(item.id);
 
         if (sessionItem) {
-          const availableQty =
-            sessionItem.openingQty -
-            sessionItem.soldQty
+          const availableQty = sessionItem.openingQty - sessionItem.soldQty;
 
           return {
             ...item,
@@ -130,14 +148,14 @@ export class PointOfsaleService {
                 return 0;
               }
 
-              const componentAvailableQty = Math.max(
-                0,
+              const componentAvailableQty =
                 Number(componentSessionItem.openingQty) -
-                Number(componentSessionItem.soldQty),
-              );
+                Number(componentSessionItem.soldQty);
 
               return Math.floor(
-                componentAvailableQty / componentQty,
+                (allowNegativeStock
+                  ? componentAvailableQty
+                  : Math.max(0, componentAvailableQty)) / componentQty,
               );
             }),
           );

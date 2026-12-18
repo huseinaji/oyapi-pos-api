@@ -12,12 +12,20 @@ import { StoreItemController } from './controllers/store-item.controller';
 import { StoreInvoiceController } from './controllers/store-invoice.controller';
 import { StorePosSessionController } from './controllers/store-pos-session.controller';
 import { FileStorage } from '../file-storage/entities/file-storage.entity';
+import { StoreSettings } from '../store-setting/entities/store-settings.entity';
+import { StoreSettingModule } from '../store-setting/store-setting.module';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([Store, StoreMember, FileStorage]),
+    SequelizeModule.forFeature([
+      Store,
+      StoreMember,
+      FileStorage,
+      StoreSettings,
+    ]),
     PointOfSaleModule,
     InventoryModule,
+    StoreSettingModule,
   ],
   controllers: [
     StoreController,
@@ -29,4 +37,4 @@ import { FileStorage } from '../file-storage/entities/file-storage.entity';
   ],
   providers: [StoreService],
 })
-export class StoreModule { }
+export class StoreModule {}

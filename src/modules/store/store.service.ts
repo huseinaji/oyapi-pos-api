@@ -28,6 +28,7 @@ import { BaseStoreMemberDto } from './dto/store-member-dto/base-store-member.dto
 import { FileStorage } from '../file-storage/entities/file-storage.entity';
 import { validateImageFileIdForAttachment } from '../file-storage/utils/file-upload-policy';
 import { UpdateStoreDto } from './dto/update-store.dto';
+import { StoreSettings } from '../store-setting/entities/store-settings.entity';
 
 @Injectable()
 export class StoreService extends BaseService<Store> {
@@ -35,6 +36,7 @@ export class StoreService extends BaseService<Store> {
     @InjectModel(Store) protected model: typeof Store,
     @InjectModel(StoreMember) protected storeMemberModel: typeof StoreMember,
     @InjectModel(FileStorage) protected fileStorageModel: typeof FileStorage,
+    @InjectModel(StoreSettings) protected storeSettingsModel: typeof StoreSettings,
     private sequelize: Sequelize,
   ) {
     super(model);
@@ -97,6 +99,10 @@ export class StoreService extends BaseService<Store> {
       );
 
       await this.createInitialStoreMember(store.id, user, tx);
+
+      await this.storeSettingsModel.create<StoreSettings>({
+        storeId: store.id
+      }, tx)
 
       return store;
     });

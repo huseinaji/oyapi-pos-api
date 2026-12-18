@@ -6,7 +6,8 @@ const UserAttributes: FindAttributeOptions = {
     'password',
     'createdAt',
     'updatedAt',
-    'deletedAt'
+    'deletedAt',
+    'lastLogin',
   ]
 }
 export function GET_USER_INCLUDE(): IncludeOptions {
