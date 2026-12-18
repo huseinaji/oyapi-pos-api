@@ -53,6 +53,7 @@ async function bootstrap() {
   });
 
   await fastify.register(fastifySession, {
+    store: sessionStore,
     secret: GET_ENV_VARIABLE('SESSION_SECRET'),
     cookie: {
       httpOnly: true,

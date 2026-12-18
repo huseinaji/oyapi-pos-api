@@ -14,7 +14,7 @@ import {
   ValidateIf,
   ValidateNested,
   IsBoolean,
-  ArrayMaxSize,
+  ArrayNotEmpty,
 } from 'class-validator';
 import { ItemType } from '../../utils/types/item.type';
 import { CreateItemBundleComponentDto } from '../item-bundle-component/create-item-bundle-component.dto';
@@ -51,12 +51,12 @@ export class CreateItemDto extends IntersectionType(
   @ApiProperty({ type: () => CreateItemBundleComponentDto, isArray: true, description: 'Components of this item when type is a bundle. Component item IDs must be unique.', required: false })
   @ValidateIf(o => o.type === ItemType.ITEM_BUNDLE)
   @IsArray()
+  @ArrayNotEmpty()
   @ArrayUnique(
     (component: CreateItemBundleComponentDto) => component.componentItemId,
     { message: 'componentItemId must be unique within itemComponents' },
   )
   @ValidateNested({ each: true })
-  @ArrayMaxSize(1, { message: 'multiple item components feature are cooming very soon' })
   @Type(() => CreateItemBundleComponentDto)
   itemComponents: CreateItemBundleComponentDto[];
 }

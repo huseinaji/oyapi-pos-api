@@ -18,8 +18,9 @@ export class CreateStorePosSessionEntryDto {
     example: 200000,
   })
   @IsInt()
+  @IsOptional()
   @Min(0)
-  openingCash: number;
+  openingCash?: number;
 
   @ApiProperty({
     required: false,
