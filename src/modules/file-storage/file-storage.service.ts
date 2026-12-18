@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
@@ -10,7 +9,6 @@ import { PaginationDto } from '../../common/dto/pagination.dto';
 import { S3ProviderService } from '../../infrastructure/s3-provider/s3-provider.service';
 import { CreateFileStorageDto } from './dto/create-file-storage.dto';
 import { QueryFileStorageDto } from './dto/query-file-storage.dto';
-import { UpdateFileStorageDto } from './dto/update-file-storage.dto';
 import { FileStorage } from './entities/file-storage.entity';
 import {
   FilePurpose,
@@ -100,6 +98,7 @@ export class FileStorageService {
 
     return fileStorage;
   }
+
   async findOne(id: string): Promise<FileStorage> {
     const fileStorage = await this.model.findOne({
       where: { id },
@@ -110,24 +109,6 @@ export class FileStorageService {
       throw new NotFoundException('File storage not found');
     }
 
-    return fileStorage;
-  }
-
-  async update(
-    id: string,
-    userId: string,
-    updateDto: UpdateFileStorageDto,
-  ): Promise<FileStorage> {
-    const hasValue = Object.values(updateDto).some(
-      (value) => value !== undefined,
-    );
-
-    if (!hasValue) {
-      throw new BadRequestException('Request body cannot be empty');
-    }
-
-    const fileStorage = await this.findOneForUser(id, userId);
-    await fileStorage.update(updateDto);
     return fileStorage;
   }
 
