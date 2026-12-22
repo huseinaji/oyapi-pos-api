@@ -2,7 +2,6 @@ import {
   Body,
   BadRequestException,
   Controller,
-  Delete,
   FileTypeValidator,
   Get,
   InternalServerErrorException,
@@ -10,7 +9,6 @@ import {
   Param,
   PayloadTooLargeException,
   ParseFilePipe,
-  Patch,
   Post,
   Query,
   Req,
@@ -33,7 +31,6 @@ import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-fastify/multipart';
 import type { UploadedMultipartFile } from '@nestjs/platform-fastify/multipart';
 import { QueryFileStorageDto } from './dto/query-file-storage.dto';
-import { UpdateFileStorageDto } from './dto/update-file-storage.dto';
 import { UploadFileDto } from './dto/upload-file.dto';
 import { FileStorageService } from './file-storage.service';
 import {
@@ -50,7 +47,7 @@ import {
 @ApiTags('File storage')
 @Controller({ path: 'file-storage', version: '1' })
 export class FileStorageController {
-  constructor(private readonly fileStorageService: FileStorageService) {}
+  constructor(private readonly fileStorageService: FileStorageService) { }
 
   @Get(':id/view-url')
   @ApiOperation({
@@ -187,20 +184,5 @@ export class FileStorageController {
   @ApiOkResponse({ description: 'The requested file metadata.' })
   findOne(@Param('id') id: string, @Req() req: FastifyRequest) {
     return this.fileStorageService.findOneForUser(id, req.user.userPayload.sub);
-  }
-
-  @Patch(':id')
-  @ApiOperation({
-    summary: 'Update my file metadata',
-    description:
-      'Updates a file record only when it belongs to the authenticated user.',
-  })
-  @ApiOkResponse({ description: 'The updated file metadata.' })
-  update(
-    @Param('id') id: string,
-    @Body() dto: UpdateFileStorageDto,
-    @Req() req: FastifyRequest,
-  ) {
-    return this.fileStorageService.update(id, req.user.userPayload.sub, dto);
   }
 }

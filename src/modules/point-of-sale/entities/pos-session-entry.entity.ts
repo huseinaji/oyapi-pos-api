@@ -54,6 +54,12 @@ export class PosSessionEntry extends BaseModel {
     allowNull: true,
   })
   declare actualCash: number | null;
+  
+  @Column({
+    type: DataType.INTEGER,
+    allowNull: true,
+  })
+  declare totalAmount: number;
 
   @Column({
     type: DataType.TEXT,

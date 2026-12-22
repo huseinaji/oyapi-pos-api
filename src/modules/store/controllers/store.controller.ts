@@ -31,11 +31,16 @@ import type { FastifySessionObject } from '@fastify/session';
 import type { FastifyRequest } from 'fastify';
 import { UpdateStoreMemberDto } from '../dto/store-member-dto/update-store-member.dto';
 import { BaseStoreMemberDto } from '../dto/store-member-dto/base-store-member.dto';
+import { StoreSettingsMutationDto } from '../../store-setting/dto/store-settings-mutation.dto';
+import { StoreSettingService } from '../../store-setting/store-setting.service';
 
 @SessionFree()
 @Controller({ path: 'store', version: '1' })
 export class StoreController {
-  constructor(private readonly storeService: StoreService) {}
+  constructor(
+    private readonly storeService: StoreService,
+    private readonly storeSettingService: StoreSettingService,
+  ) {}
 
   @ApiOperation({
     summary: 'Create a store',
@@ -68,8 +73,34 @@ export class StoreController {
 
     return {
       success: true,
-      storeMember
+      storeMember,
     };
+  }
+
+  @ApiOperation({
+    summary: 'Get store settings',
+  })
+  @StoreAccess({
+    roles: [StoreRole.ADMIN],
+  })
+  @Get(':id/store-settings')
+  @UseGuards(StoreAcessRoleGuard)
+  getStoreSettings(@Param('id') id: string) {
+    return this.storeSettingService.getStoreSettings(id);
+  }
+
+  @ApiOperation({
+    summary: 'Update Store settings',
+  })
+  @StoreAccess({
+    roles: [StoreRole.ADMIN],
+  })
+  @Patch(':id/store-settings')
+  updateStoreSettings(
+    @Param('id') id: string,
+    @Body() data: StoreSettingsMutationDto,
+  ) {
+    return this.storeSettingService.updateStoreSettings(id, data);
   }
 
   @ApiOperation({
@@ -108,10 +139,7 @@ export class StoreController {
   })
   @UseGuards(StoreAcessRoleGuard)
   @Get(':id/members')
-  getStoreMembers(
-    @Param('id') id: string,
-    @Req() req: FastifyRequest,
-  ) {
+  getStoreMembers(@Param('id') id: string, @Req() req: FastifyRequest) {
     return this.storeService.getMembers(id, req.user.userPayload);
   }
 
@@ -178,6 +206,7 @@ export class StoreController {
     summary: 'Update a store',
     description: 'Updates the specified store with the submitted fields.',
   })
+  @Patch(':id')
   @StoreAccess({ roles: [StoreRole.ADMIN] })
   @UseGuards(StoreAcessRoleGuard)
   async update(@Param('id') id: string, @Body() body: UpdateStoreDto) {

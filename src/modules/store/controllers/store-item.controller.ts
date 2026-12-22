@@ -144,6 +144,21 @@ export class StoreItemController {
   }
 
   @ApiOperation({
+    summary: 'List available opening pos session items',
+    description: 'Daftar item yang bisa dipakai untuk opening sesi kasir'
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID of the store whose items are requested.',
+  })
+  @Get('available-cashier-session-item')
+  findOpeningPosSession(
+    @Req() req: FastifyRequest
+  ) {
+    return this.itemService.getPosSessionAvailableItem(req.storeSession.storeId);
+  }
+
+  @ApiOperation({
     summary: 'Get a store item',
     description: 'Returns the item identified by itemId.',
   })

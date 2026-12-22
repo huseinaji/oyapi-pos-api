@@ -8,19 +8,17 @@ import { InjectModel } from '@nestjs/sequelize';
 import { PosSessionEntry } from '../entities/pos-session-entry.entity';
 import { PosSessionEntryStatus } from '../utils/pos.type';
 import { CreatePosSessionEntryItemDto } from '../dto/pos-session-entry-item/create-pos-session-entry-item.dto';
-
 import { PosSessionEntryItem } from '../entities/pos-session-entry-item.entity';
 import { Sequelize } from 'sequelize-typescript';
-import { TxOptions } from '../../../common/base/base.service';
-import { PaginationDto } from '../../../common/dto/pagination.dto';
+import { TxOptions } from '@common/base/base.service';
+import { PaginationDto } from '@common/dto/pagination.dto';
 import { QueryPosSessionEntryDto } from '../dto/pos-session-entry/query-pos-session-entry.dto';
 import { ItemService } from '../../inventory/services/item.service';
-import { HandleSequelizeErrors } from '../../../common/decorator/db-err-handler';
+import { HandleSequelizeErrors } from '@common/decorator/db-err-handler';
 import { GET_STORE_INCLUDE } from '../../store/utils/store.include';
 import { GET_POSSESSION_ENTRY_ITEM_INCLUDE } from '../utils/pos-session-entry-item.include';
 import { BinService } from '../../inventory/services/bin.service';
 import { Item } from '../../inventory/entities/item.entity';
-import { ItemStatus, ItemType } from '../../inventory/utils/types/item.type';
 import { GET_USER_INCLUDE } from '../../user/utils/user.include';
 import { StockLedgerEntryService } from '../../inventory/services/stock-ledger-entry.service';
 import {
@@ -32,6 +30,7 @@ import { SalesInvoice } from '../entities/sales-invoice.entity';
 import { PaymentMethod } from '../utils/pos.type';
 import { ClosePosSessionEntryDto } from '../dto/pos-session-entry/close-pos-session.dto';
 import { InferAttributes } from 'sequelize';
+import { StoreSettingService } from '../../store-setting/store-setting.service';
 
 const SESSION_TOTALS_CACHE_TTL_SECONDS = 5 * 60;
 
@@ -60,7 +59,8 @@ export class PosSessionEntryService {
     private readonly cacheService: CacheService,
     @InjectModel(SalesInvoice)
     private readonly salesInvoiceModel: typeof SalesInvoice,
-  ) { }
+    private readonly storeSettingService: StoreSettingService,
+  ) {}
 
   private sessionTotalsCacheKey(sessionId: string) {
     return `pos-session:${sessionId}:total-amount`;
@@ -164,7 +164,7 @@ export class PosSessionEntryService {
     return {
       ...entity.get({ plain: true }),
       ...totalObj,
-    }
+    };
   }
 
   async getSessionByStore(
@@ -176,7 +176,13 @@ export class PosSessionEntryService {
         status: PosSessionEntryStatus.ACTIVE,
         storeId,
       },
-      include: [GET_POSSESSION_ENTRY_ITEM_INCLUDE()],
+      include: [
+        GET_POSSESSION_ENTRY_ITEM_INCLUDE(),
+        {
+          ...GET_USER_INCLUDE(),
+          as: 'creator',
+        },
+      ],
       ...options,
     });
 
@@ -232,86 +238,50 @@ export class PosSessionEntryService {
     }
   }
 
-  private async getBundleOpeningStock(
-    item: Item,
-    openingStocks: Map<string, number>,
-    options: TxOptions,
-    ancestors = new Set<string>(),
-  ): Promise<number> {
-    if (ancestors.has(item.id)) {
-      throw new BadRequestException(
-        `Circular item bundle detected for ${item.id}`,
-      );
-    }
-
-    const bundle = await this.itemService.findOne(item.id, options);
-    const components = bundle.itemComponents ?? [];
-    if (!components.length) return 0;
-
-    const nextAncestors = new Set(ancestors).add(item.id);
-    const availableBundleCounts = await Promise.all(
-      components.map(async (component) => {
-        if (component.qty <= 0) {
-          throw new BadRequestException(
-            `Bundle component quantity must be positive for item ${component.componentItemId}`,
-          );
-        }
-
-        const componentItem = await this.itemService.findOne(
-          component.componentItemId,
-          options,
-        );
-        if (
-          componentItem.storeId !== bundle.storeId ||
-          componentItem.status !== ItemStatus.ACTIVE
-        ) {
-          return 0;
-        }
-
-        const componentOpeningStock =
-          componentItem.type === ItemType.ITEM_BUNDLE
-            ? await this.getBundleOpeningStock(
-              componentItem,
-              openingStocks,
-              options,
-              nextAncestors,
-            )
-            : (openingStocks.get(componentItem.id) ?? 0);
-
-        return Math.floor(componentOpeningStock / component.qty);
-      }),
-    );
-
-    return Math.min(...availableBundleCounts);
-  }
-
   /**
    * opening entry input validation
    * return openingstock items
    * */
-  async validateOpeningEntryItems(
-    items: CreatePosSessionEntryItemDto[],
+  validateOpeningEntryItems(
+    items: CreatePosSessionEntryItemDto[] = [],
     availableItems: Item[],
-  ): Promise<Map<string, number>> {
+    allowNegativeStock: boolean,
+  ): Map<string, number> {
     const requestedOpeningStocks = new Map<string, number>();
+    const availableItemsById = new Map(
+      availableItems.map((item) => [item.id, item]),
+    );
 
-    const availableItemIds = new Set(availableItems.map((item) => item.id));
-    for (const entry of items ?? []) {
-      const itemData = await this.itemService.findOne(entry.itemId);
-      if (!availableItemIds.has(entry.itemId)) {
+    for (const entry of items) {
+      const item = availableItemsById.get(entry.itemId);
+      if (!item) {
         throw new BadRequestException(
-          `Item '${itemData.name}' is not available for pos session entry`,
+          `Item '${entry.itemId}' is not available for POS session entry`,
         );
       }
       if (requestedOpeningStocks.has(entry.itemId)) {
         throw new BadRequestException(
-          `Duplicate opening stock entry for item '${itemData.name}'`,
+          `Duplicate opening stock entry for item '${item.name}'`,
         );
       }
       if (!Number.isInteger(entry.openingQty) || entry.openingQty < 0) {
         throw new BadRequestException(
-          `Opening stock must be a non-negative integer for item '${itemData.name}'`,
+          `Opening stock must be a non-negative integer for item '${item.name}'`,
         );
+      }
+
+      if (!allowNegativeStock) {
+        const binActualQty = item.bin?.actualQty ?? 0;
+        if (binActualQty < 0) {
+          throw new ConflictException(
+            `Cannot open POS with negative stock for item '${item.name}'`,
+          );
+        }
+        if (entry.openingQty > binActualQty) {
+          throw new ConflictException(
+            `Insufficient stock for item '${item.name}'`,
+          );
+        }
       }
       requestedOpeningStocks.set(entry.itemId, entry.openingQty);
     }
@@ -323,9 +293,12 @@ export class PosSessionEntryService {
   async create(
     storeId: string,
     creator: string,
-    openingCash: number,
+    openingCash: number | undefined,
     items: CreatePosSessionEntryItemDto[],
   ) {
+    const storeSetting =
+      await this.storeSettingService.getStoreSettings(storeId);
+
     const entity = await this.sequelize.transaction(async (t) => {
       const tx = { transaction: t };
       const activeSession = await this.getSessionByStore(storeId, tx);
@@ -333,6 +306,10 @@ export class PosSessionEntryService {
         throw new ConflictException(
           'A POS session is already open for this store',
         );
+      }
+
+      if (storeSetting.requireOpeningCash && !openingCash) {
+        throw new BadRequestException('Opening cash required');
       }
 
       const availableItems = await this.itemService.getPosSessionAvailableItem(
@@ -346,9 +323,10 @@ export class PosSessionEntryService {
         );
       }
 
-      const requestedOpeningStocks = await this.validateOpeningEntryItems(
+      const requestedOpeningStocks = this.validateOpeningEntryItems(
         items,
         availableItems,
+        storeSetting.allowNegativeStock,
       );
 
       const itemEntity = await this.model.create(
@@ -362,15 +340,29 @@ export class PosSessionEntryService {
 
       const openingStocks = new Map<string, number>();
       for (const item of availableItems) {
+        const binActualQty = item.bin?.actualQty ?? 0;
+        const defaultOpeningQty =
+          storeSetting.allowNegativeStock && binActualQty < 0
+            ? 0
+            : binActualQty;
         const openingQty = requestedOpeningStocks.has(item.id)
           ? requestedOpeningStocks.get(item.id)!
-          : (item.bin?.actualQty ?? 0);
+          : defaultOpeningQty;
 
-        if (openingQty > item.bin.actualQty)
+        if (
+          !storeSetting.allowNegativeStock &&
+          (item.bin.actualQty < 0 ||
+            openingQty > item.bin.actualQty)
+        ) {
           throw new ConflictException(
-            `Insufficient stock for item '${item.name}'`,
+            `Cannot open POS with insufficient or negative stock for item '${item.name}'`,
           );
-        await this.binService.updateReservedQty(item.id, openingQty, tx);
+        }
+        await this.binService.updateReservedQty(
+          item.id,
+          openingQty,
+          tx,
+        );
 
         openingStocks.set(item.id, openingQty);
       }
@@ -428,6 +420,8 @@ export class PosSessionEntryService {
     closedBy: string,
     dto: ClosePosSessionEntryDto,
   ) {
+    const storeSetting = await this.storeSettingService.getStoreSettings(storeId);
+
     const sessionId = await this.sequelize.transaction(async (t) => {
       const tx = { transaction: t };
 
@@ -442,49 +436,63 @@ export class PosSessionEntryService {
         throw new ConflictException('POS session is already closed');
       }
 
-      const closingItems = new Map(
-        dto.items.map((item) => [item.itemId, item.actualQty]),
-      );
-      const sessionItemIds = new Set(
-        currentSession.items.map((item) => item.itemId),
-      );
-      if (
-        closingItems.size !== sessionItemIds.size ||
-        [...closingItems.keys()].some((itemId) => !sessionItemIds.has(itemId))
-      ) {
-        throw new BadRequestException(
-          'Closing items must match all items tracked by the POS session',
-        );
-      }
-
-      const expectedCash = currentSession.openingCash + cash;
-      const cashDiff = dto.actualCash - expectedCash;
-      const stockVariances = currentSession.items.filter((item) => {
-        const actualQty = closingItems.get(item.itemId)!;
-
-        return actualQty !== item.openingQty - item.soldQty;
-      });
-
-      if (
-        (cashDiff !== 0 || stockVariances.length > 0) &&
-        !dto.remarks?.trim()
-      ) {
-        throw new BadRequestException(
-          'Remarks are required when there is a cash or stock variance',
-        );
-      }
-
-      await Promise.all(
-        currentSession.items.map(async (item) => {
-          await this.posSessionEntryItemModel.update(
-            {
-              closingQty: item.openingQty - item.soldQty,
-              actualQty: closingItems.get(item.itemId)!,
-            },
-            { where: { id: item.id }, ...tx },
+      const closingItems = new Map<string, number>();
+      if (storeSetting.requireClosingStockCount) {
+        if (dto.items === undefined) {
+          throw new BadRequestException(
+            'Closing items are required when closing stock count is enabled',
           );
-        }),
-      );
+        }
+        if (dto.actualCash === undefined) {
+          throw new BadRequestException(
+            'Actual cash is required when closing stock count is enabled',
+          );
+        }
+
+        dto.items.forEach((item) =>
+          closingItems.set(item.itemId, item.actualQty),
+        );
+        const sessionItemIds = new Set(
+          currentSession.items.map((item) => item.itemId),
+        );
+        if (
+          closingItems.size !== sessionItemIds.size ||
+          [...closingItems.keys()].some((itemId) => !sessionItemIds.has(itemId))
+        ) {
+          throw new BadRequestException(
+            'Closing items must match all items tracked by the POS session',
+          );
+        }
+
+        const expectedCash = currentSession.openingCash + cash;
+        const cashDiff = dto.actualCash - expectedCash;
+        const stockVariances = currentSession.items.filter((item) => {
+          const actualQty = closingItems.get(item.itemId)!;
+
+          return actualQty !== item.openingQty - item.soldQty;
+        });
+
+        if (
+          (cashDiff !== 0 || stockVariances.length > 0) &&
+          !dto.remarks?.trim()
+        ) {
+          throw new BadRequestException(
+            'Remarks are required when there is a cash or stock variance',
+          );
+        }
+
+        await Promise.all(
+          currentSession.items.map(async (item) => {
+            await this.posSessionEntryItemModel.update(
+              {
+                closingQty: item.openingQty - item.soldQty,
+                actualQty: closingItems.get(item.itemId)!,
+              },
+              { where: { id: item.id }, ...tx },
+            );
+          }),
+        );
+      }
 
       await Promise.all(
         currentSession.items.map(async (m) => {
@@ -507,9 +515,12 @@ export class PosSessionEntryService {
 
       await this.model.update(
         {
-          actualCash: dto.actualCash,
+          actualCash: storeSetting.requireClosingStockCount
+            ? dto.actualCash
+            : null,
           remarks: dto.remarks ?? null,
           closedBy: closedBy,
+          totalAmount: grandTotal,
           status: PosSessionEntryStatus.CLOSED,
           closedAt: new Date().toISOString(),
         },

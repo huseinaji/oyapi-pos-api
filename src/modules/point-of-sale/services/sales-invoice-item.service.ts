@@ -13,6 +13,7 @@ import {
   PosSessionStockRequirement,
 } from './pos-session-entry.service';
 import { ItemStatus, ItemType } from '../../inventory/utils/types/item.type';
+import { StoreSettingService } from '../../store-setting/store-setting.service';
 
 @Injectable()
 export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
@@ -21,6 +22,7 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
     protected readonly model: typeof SalesInvoiceItem,
     private readonly itemService: ItemService,
     private readonly posSessionService: PosSessionEntryService,
+    private readonly storeSettingService: StoreSettingService,
   ) {
     super(model);
   }
@@ -49,6 +51,7 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
     itemData: Item,
     qty: number,
     requirements: Map<string, PosSessionStockRequirement>,
+    allowNegativeStock: boolean,
     options?: TxOptions,
     ancestors = new Set<string>(),
   ) {
@@ -58,7 +61,7 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
         requirements,
         itemData.id,
         qty,
-        itemData.isMaintainStock,
+        itemData.isMaintainStock && !allowNegativeStock,
       );
       return;
     }
@@ -66,8 +69,6 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
     if (ancestors.has(itemData.id)) {
       throw new BadRequestException(`Circular item bundle detected for ${itemData.id}`);
     }
-
-    //this.addRequirement(requirements, itemData.id, qty, true);
 
     const components = itemData.itemComponents ?? [];
     if (!components.length) {
@@ -98,6 +99,7 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
         componentItem,
         qty * component.qty,
         requirements,
+        allowNegativeStock,
         options,
         nextAncestors,
       );
@@ -111,6 +113,8 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
     sessionId: string,
     options?: TxOptions,
   ) {
+    const storeSetting =
+      await this.storeSettingService.getStoreSettings(storeId);
     const stockRequirements = new Map<string, PosSessionStockRequirement>();
     const records = await Promise.all(
       items.map(async (item) => {
@@ -130,6 +134,7 @@ export class SalesInvoiceItemService extends BaseService<SalesInvoiceItem> {
           itemData,
           item.qty,
           stockRequirements,
+          storeSetting.allowNegativeStock,
           options,
         );
 

@@ -226,7 +226,7 @@ session.
 | `POST`   | `/api/v1/store/:id/pos-session`                 | Authenticated member of selected store       | Opens a POS session and records opening stock quantities.                |
 | `GET`    | `/api/v1/store/:id/pos-session/current-session` | Authenticated member of selected store       | Returns the active session, if any.                                      |
 | `GET`    | `/api/v1/store/:id/pos-session`                 | Authenticated member of selected store       | Lists POS sessions with filters and pagination.                          |
-| `DELETE` | `/api/v1/store/:id/pos-session`                 | Authenticated member with active POS session | Closes the active session and posts sold quantities to the stock ledger. |
+| `DELETE` | `/api/v1/store/:id/pos-session`                 | Authenticated member with active POS session | Closes the active session and posts sold quantities to the stock ledger. Closing stock count and actual cash are required only when `requireClosingStockCount` is enabled. |
 
 ### Sales and sellable items — `/api/v1/store/:id/transaction`
 
@@ -300,6 +300,11 @@ its adjustment items and the nested item summary.
   stock-managed items and reserves those quantities in bins. Omitted opening
   quantities default to the bin's current actual quantity. Requested opening
   quantities must be non-negative integers and cannot exceed available stock.
+- Item bundles can reference multiple raw-material components. Bundle
+  availability is derived from component quantities in the POS session:
+  each component's available quantity is divided by its component ratio and
+  the minimum result is used. Selling a bundle consumes the aggregate
+  quantity of every component.
 - Raw materials cannot be sold directly. Items that do not maintain stock do
   not consume POS-session stock.
 
@@ -314,7 +319,19 @@ its adjustment items and the nested item summary.
    underflow is rejected for stock-managed items.
 6. The invoice total is the sum of its line amounts.
 7. Closing the POS session writes outbound stock-ledger entries for sold
-   quantities and marks the session closed, within a transaction.
+   quantities and marks the session closed, within a transaction. When
+   `requireClosingStockCount` is enabled, closing requires complete item
+   counts and actual cash and validates cash/stock variances. When disabled,
+   item counts and actual cash are omitted and not calculated.
+
+Store setting `allowNegativeStock` controls POS sales availability:
+
+- When enabled, maintained-stock items and bundle components may take POS
+  session stock negative. Stock ledger OUT entries and bins may also result in
+  negative balances.
+- When disabled, POS opening rejects negative or insufficient bin stock.
+  Sales and bundle stock requirements are validated against the session
+  available quantity and insufficient items cannot be used.
 
 Sales invoice status values are defined in
 `src/modules/point-of-sale/utils/pos.type.ts`; check the enum before relying on
