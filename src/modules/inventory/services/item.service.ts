@@ -29,6 +29,7 @@ import { HandleSequelizeErrors } from '../../../common/decorator/db-err-handler'
 import { GET_ITEMBUNDLECOMPONENT_INCLUDE } from '../utils/includes/item-bundle-component.include';
 import { validateImageFileIdForAttachment } from '../../file-storage/utils/file-upload-policy';
 import { FileStorage } from '../../file-storage/entities/file-storage.entity';
+import { GET_USER_INCLUDE } from '../../user/utils/user.include';
 
 @Injectable()
 export class ItemService {
@@ -186,6 +187,7 @@ export class ItemService {
           ...GET_ITEMBUNDLECOMPONENT_INCLUDE(),
           as: 'itemComponents',
         },
+        GET_USER_INCLUDE(),
       ],
       ...(pagination?.getPagination() ?? {}),
       ...options,
