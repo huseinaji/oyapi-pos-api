@@ -4,13 +4,14 @@ import { StockAdjustment } from '../entities/stock-adjustment.entity';
 import { StockAdjustmentItem } from '../entities/stock-adjustment-item.entity';
 import { Sequelize } from 'sequelize-typescript';
 import { BadRequestException } from '@nestjs/common';
-import { BaseStockAdjustmentDto } from '../dto/stock-adjustment/base-stock-adjustment.dto';
 import { TxOptions } from '../../../common/base/base.service';
 import { StockLedgerEntryService } from './stock-ledger-entry.service';
 import { LedgerDirection, LedgerReference } from '../utils/types/stock-ledger-entry.type';
 import { StockAdjustmentType } from '../utils/types/stock-adjustment.type';
 import { HandleSequelizeErrors } from '../../../common/decorator/db-err-handler';
 import { GET_ITEM_INCLUDE } from '../utils/includes/item.include';
+import { QueryStockAdjustmentDto } from '../dto/stock-adjustment/query-stock-adjustment.dto';
+import { Op } from 'sequelize';
 
 interface createStockAdjustmentArgs extends CreateStockAdjustmentDto { storeId: string };
 
@@ -72,11 +73,22 @@ export class StockAdjustmentService {
     );
   }
 
-  async findAndCountAll(query: Partial<BaseStockAdjustmentDto>) {
+  async findAndCountAll(query: QueryStockAdjustmentDto) {
+    const { q, ...filters } = query;
+    const searchTerm = q?.trim();
+    const where = searchTerm
+      ? {
+          ...filters,
+          [Op.or]: [
+            { remarks: { [Op.iLike]: `%${searchTerm}%` } },
+            { '$items.items.name$': { [Op.iLike]: `%${searchTerm}%` } },
+          ],
+        }
+      : filters;
+
     return this.model.findAndCountAll({
-      where: {
-        ...query,
-      },
+      where,
+      distinct: true,
       order: [['createdAt', 'DESC']],
       include: [
         {

@@ -30,6 +30,7 @@ import { GET_ITEMBUNDLECOMPONENT_INCLUDE } from '../utils/includes/item-bundle-c
 import { validateImageFileIdForAttachment } from '../../file-storage/utils/file-upload-policy';
 import { FileStorage } from '../../file-storage/entities/file-storage.entity';
 import { GET_USER_INCLUDE } from '../../user/utils/user.include';
+import { QueryItemDto } from '../dto/items/query-item.dto';
 
 @Injectable()
 export class ItemService {
@@ -136,7 +137,11 @@ export class ItemService {
       const tx = { transaction: t };
 
       if (dto.imageFileId !== undefined && dto.imageFileId !== null) {
-        await validateImageFileIdForAttachment(dto.imageFileId, this.fileStorageModel, tx);
+        await validateImageFileIdForAttachment(
+          dto.imageFileId,
+          this.fileStorageModel,
+          tx,
+        );
       }
 
       const itemData = await this.model.create(
@@ -173,12 +178,22 @@ export class ItemService {
   }
 
   async findAndCountAll(
-    query: Partial<BaseItemDto>,
+    query: Partial<QueryItemDto>,
     pagination?: PaginationDto,
     options?: TxOptions,
   ): Promise<{ rows: Item[]; count: number }> {
+    const { q, ...filters } = query;
+    const searchTerm = q?.trim();
+    const where = searchTerm
+      ? {
+          ...filters,
+          [Op.or]: [{ name: { [Op.iLike]: `%${searchTerm}%` } }],
+        }
+      : filters;
+
     return this.model.findAndCountAll({
-      where: { ...query },
+      where,
+      distinct: true,
       order: [['createdAt', 'DESC']],
       include: [
         GET_BIN_INCLUDE(),

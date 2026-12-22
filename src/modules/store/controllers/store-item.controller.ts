@@ -19,6 +19,7 @@ import { UpdateItemDto } from '../../inventory/dto/items/update-item.dto';
 import { ItemCategoryService } from '../../inventory/services/item-category.service';
 import { CreateStoreItemDto } from '../dto/createStoreItem.dto';
 import { CreateStoreItemCategoryDto } from '../dto/create-store-itemcategory.dto';
+import { QueryItemCategoryDto } from '../../inventory/dto/item-category/query-item-category.dto';
 import { ItemBundleComponentService } from '../../inventory/services/item-bundle-component.service';
 import { CreateItemBundleComponentDto } from '../../inventory/dto/item-bundle-component/create-item-bundle-component.dto';
 import { StoreAccess } from '../utils/decorators/store.decorator';
@@ -91,10 +92,11 @@ export class StoreItemController {
   @Get('categories')
   getItemCategory(
     @Req() req: FastifyRequest,
+    @Query() query: QueryItemCategoryDto,
     @Query() pagination: PaginationDto = new PaginationDto(),
   ) {
     return this.itemCategoryService.findAndCountAll(
-      { queryDto: { storeId: req.storeSession.storeId } },
+      { queryDto: { ...query, storeId: req.storeSession.storeId } },
       pagination,
     );
   }
