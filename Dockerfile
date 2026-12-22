@@ -22,17 +22,20 @@ RUN bun ci
 # Sequelize CLI perlu Node.js karena eksekusinya lewat Bun tidak kompatibel.
 # Hanya config, .sequelizerc, migration, dan dependency yang diperlukan yang disalin.
 # Bisa dipakai untuk migrate maupun command Sequelize CLI lain.
-FROM node:24-alpine AS migration
+FROM oven/bun:1 AS migration
 WORKDIR /app
-RUN addgroup -S app && adduser -S -G app app
+# oven/bun:1 berbasis Debian; kalau belum ada grup/user app, buat dengan useradd/groupadd
+RUN groupadd -r app && useradd -r -g app -d /app app
+
 COPY --from=dependencies --chown=app:app /app/node_modules ./node_modules
 COPY --chown=app:app package.json ./
 COPY --chown=app:app .sequelizerc ./
 COPY --chown=app:app src/infrastructure/database/config/database.config.js ./src/infrastructure/database/config/database.config.js
 COPY --chown=app:app src/infrastructure/database/migrations ./src/infrastructure/database/migrations
+
 USER app
 # Default menjalankan migration yang belum diterapkan; argumen Docker bisa menggantinya.
-ENTRYPOINT ["node", "./node_modules/sequelize-cli/lib/sequelize"]
+ENTRYPOINT ["bun", "./node_modules/sequelize-cli/lib/sequelize"]
 CMD ["db:migrate"]
 
 # Tahap 5: image runtime akhir.
