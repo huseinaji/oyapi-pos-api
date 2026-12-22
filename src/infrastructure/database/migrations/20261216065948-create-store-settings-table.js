@@ -1,5 +1,7 @@
 'use strict';
 
+const { ulid } = require('ulid');
+
 const tableName = 'store_settings';
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
@@ -67,7 +69,7 @@ module.exports = {
       const now = new Date();
 
       const records = storeWithoutSettings.map(row => ({
-        id: Bun.randomUUIDv7(),
+        id: ulid(),
         store_id: row.store_id,
         created_at: now,
         updated_at: now,
