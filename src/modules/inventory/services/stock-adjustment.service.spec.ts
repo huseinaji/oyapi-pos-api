@@ -2,9 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { Op } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { StockAdjustmentItem } from '../entities/stock-adjustment-item.entity';
 import { StockAdjustment } from '../entities/stock-adjustment.entity';
+import { QueryStockAdjustmentDto } from '../dto/stock-adjustment/query-stock-adjustment.dto';
 import {
   LedgerDirection,
   LedgerReference,
@@ -227,6 +229,28 @@ describe('StockAdjustmentService', () => {
       expect(
         adjustmentModel.findAndCountAll.mock.calls[0][0].include[0].include,
       ).toHaveLength(1);
+    });
+
+    it('searches remarks and included item names with q', async () => {
+      const query = {
+        storeId: 'store-1',
+        q: '  damaged  ',
+      } as QueryStockAdjustmentDto;
+
+      await service.findAndCountAll(query);
+
+      expect(adjustmentModel.findAndCountAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            storeId: 'store-1',
+            [Op.or]: [
+              { remarks: { [Op.iLike]: '%damaged%' } },
+              { '$items.items.name$': { [Op.iLike]: '%damaged%' } },
+            ],
+          },
+          distinct: true,
+        }),
+      );
     });
   });
 

@@ -267,7 +267,7 @@ the query DTO.
 | `GET`  | `/api/v1/store/:id/stock-ledger` | Authenticated member of selected store | Lists stock movement ledger entries with filters and pagination.     |
 | `GET`  | `/api/v1/store/:id/bins`         | Authenticated member of selected store | Lists store inventory bins and balances with filters and pagination. |
 | `POST` | `/api/v1/store/:id/stock-adjustment` | Authenticated member of selected store | Creates an adjustment and returns its fields with the submitted items. |
-| `GET`  | `/api/v1/store/:id/stock-adjustment` | Authenticated member of selected store | Lists adjustments with their items and item details as `{ count, rows }`. |
+| `GET`  | `/api/v1/store/:id/stock-adjustment` | Authenticated member of selected store | Lists adjustments with their items and item details as `{ count, rows }`; optional `q` searches remarks and item names. |
 
 Stock-adjustment creation returns the created adjustment (`id`, `storeId`,
 `type`, `remarks`, and timestamps) with an `items` array containing each

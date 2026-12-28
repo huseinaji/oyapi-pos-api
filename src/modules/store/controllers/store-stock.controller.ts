@@ -24,6 +24,7 @@ import { CreateStockAdjustmentDto } from '../../inventory/dto/stock-adjustment/c
 import { StoreAcessRoleGuard } from '../guards/store-acess-role/store-acess-role.guard';
 import { StoreAccess } from '../utils/decorators/store.decorator';
 import { StoreRole } from '../utils/store.types';
+import { QueryStockAdjustmentDto } from '../../inventory/dto/stock-adjustment/query-stock-adjustment.dto';
 
 @UseGuards(StoreAcessRoleGuard)
 @StoreAccess({ roles: [StoreRole.ADMIN] })
@@ -168,11 +169,15 @@ export class StoreStockController {
     },
   })
   @Get('stock-adjustment')
-  async getAllStockAdjustment(@Req() req: FastifyRequest) {
+  async getAllStockAdjustment(
+    @Req() req: FastifyRequest,
+    @Query() query: QueryStockAdjustmentDto,
+  ) {
     const storeId = req.storeSession.storeId;
 
     return this.stockAdjusmentService.findAndCountAll({
       storeId,
+      ...query,
     });
   }
 }

@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { BaseService } from "../../../common/base/base.service";
+import { BaseService, FindAllOptions, TxOptions } from "../../../common/base/base.service";
 import { ItemCategory } from "../entities/item-category.entity";
 import { InjectModel } from "@nestjs/sequelize";
+import { PaginationDto } from "@common/dto/pagination.dto";
+import { QueryItemCategoryDto } from "../dto/item-category/query-item-category.dto";
+import { Op } from "sequelize";
 
 @Injectable()
 export class ItemCategoryService extends BaseService<ItemCategory> {
@@ -21,5 +24,27 @@ export class ItemCategoryService extends BaseService<ItemCategory> {
     }
 
     return true;
+  }
+
+  async findAndCountAll(
+    findAllOptions: FindAllOptions<QueryItemCategoryDto>,
+    pagination?: PaginationDto,
+    options?: TxOptions,
+  ): Promise<{ rows: ItemCategory[]; count: number }> {
+    const { q, ...filters } = findAllOptions.queryDto;
+    const searchTerm = q?.trim();
+    const where = searchTerm
+      ? {
+          ...filters,
+          name: { [Op.iLike]: `%${searchTerm}%` },
+        }
+      : filters;
+
+    return this.model.findAndCountAll({
+      where,
+      order: [['createdAt', 'DESC']],
+      ...(pagination?.getPagination() ?? {}),
+      ...options,
+    });
   }
 }
