@@ -42,7 +42,7 @@ export class ItemService {
     private readonly stockLedgerService: StockLedgerEntryService,
     private sequelize: Sequelize,
     @InjectModel(FileStorage) protected fileStorageModel: typeof FileStorage,
-  ) {}
+  ) { }
 
   private validateExisting(entity: Item | null, id?: string) {
     if (!entity) {
@@ -117,7 +117,7 @@ export class ItemService {
 
     const records = await Promise.all(
       data.map(async (d) => {
-        const compItemData = await this.findOne(d.componentItemId, options);
+        const compItemData = await this.findOneForStore(d.componentItemId, itemData.storeId, options);
         if (compItemData.type !== ItemType.RAW_MATERIAL)
           throw new UnprocessableEntityException(
             'Only raw material item can be component item',
@@ -186,9 +186,9 @@ export class ItemService {
     const searchTerm = q?.trim();
     const where = searchTerm
       ? {
-          ...filters,
-          [Op.or]: [{ name: { [Op.iLike]: `%${searchTerm}%` } }],
-        }
+        ...filters,
+        [Op.or]: [{ name: { [Op.iLike]: `%${searchTerm}%` } }],
+      }
       : filters;
 
     return this.model.findAndCountAll({
